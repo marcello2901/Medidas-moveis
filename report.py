@@ -357,10 +357,11 @@ def build_review_pdf(info: dict) -> bytes:
     df = info["plataformas"]
     el.append(KeepTogether([h1("Por plataforma"),
                             data_table(list(df.columns), df.values.tolist(),
-                                       [0.15, 0.13, 0.08, 0.14, 0.13, 0.185, 0.185])]))
+                                       [0.11, 0.09, 0.06, 0.11, 0.09, 0.10, 0.10, 0.17, 0.17])]))
 
     df = info["instrumentos"]
-    widths = [0.14, 0.44, 0.10, 0.16, 0.16] if len(df.columns) == 5 else [0.56, 0.12, 0.16, 0.16]
+    widths = ([0.10, 0.38, 0.06, 0.115, 0.115, 0.115, 0.115] if len(df.columns) == 7
+              else [0.48, 0.07, 0.115, 0.105, 0.115, 0.115])
     el += [h1("Por instrumento"), data_table(list(df.columns), df.values.tolist(), widths)]
 
     el.append(_closing(info, h1))

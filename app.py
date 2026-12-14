@@ -184,13 +184,17 @@ def render_aon_review() -> None:
         tab = tab.rename(columns={"Aba de origem": "Plataforma"})
 
     st.subheader("Resumo estatístico dos resultados")
-    m = st.columns(5)
+    m = st.columns(7)
     m[0].metric("Pontos", fmt(res["n_total"], 0))
     m[1].metric("Média ponderada das médias", fmt(res["media_ponderada"], 4))
     m[2].metric("Média ponderada dos DPs", fmt(res["dp_ponderado"], 4))
+    m[3].metric("Mínimo", fmt(res["minimo"], 4), help="Menor valor da medida móvel detectado no período, "
+                                                      "entre todas as plataformas filtradas.")
+    m[4].metric("Máximo", fmt(res["maximo"], 4), help="Maior valor da medida móvel detectado no período, "
+                                                      "entre todas as plataformas filtradas.")
     if d["date"].notna().any():
-        m[3].metric("Início", f"{d['date'].min():%d/%m/%y}", help=f"{d['date'].min():%d/%m/%Y %H:%M}")
-        m[4].metric("Fim", f"{d['date'].max():%d/%m/%y}", help=f"{d['date'].max():%d/%m/%Y %H:%M}")
+        m[5].metric("Início", f"{d['date'].min():%d/%m/%y}", help=f"{d['date'].min():%d/%m/%Y %H:%M}")
+        m[6].metric("Fim", f"{d['date'].max():%d/%m/%y}", help=f"{d['date'].max():%d/%m/%Y %H:%M}")
     cad = []
     for col_, lab_ in (("profile", "perfil"), ("target", "alvo"), ("target_sd", "DP")):
         vals = d[col_].dropna().unique()
@@ -202,12 +206,14 @@ def render_aon_review() -> None:
 
     eq_tab = mm.aon_by_analyzer(tab, d)
     st.markdown("**Por plataforma**")
-    st.dataframe(eq_tab.round({"Média ponderada": 4, "DP ponderado": 4}), hide_index=True, width="stretch",
+    st.dataframe(eq_tab.round({"Média ponderada": 4, "DP ponderado": 4, "Mínimo": 4, "Máximo": 4}), hide_index=True, width="stretch",
                  column_config={"Início": st.column_config.DatetimeColumn(format="DD/MM/YYYY HH:mm"),
                                 "Fim": st.column_config.DatetimeColumn(format="DD/MM/YYYY HH:mm")})
     st.caption("Plataforma = nome antes do parêntese (ex.: IMUNO_1, BIOQ_1), reunindo todos os instrumentos "
                "dela. Média e DP ponderados pelo N de cada instrumento (mesma regra do resumo geral). Confira Início e "
-               "Fim: se a exportação corta cada plataforma num ponto diferente, elas não cobrem o mesmo período.")
+               "Fim: se a exportação corta cada plataforma num ponto diferente, elas não cobrem o mesmo período. "
+               "Mínimo e Máximo = menor e maior valor da medida móvel detectados em qualquer instrumento da "
+               "plataforma.")
 
     st.markdown("**Por instrumento (módulo)**")
     st.dataframe(tab.round(4), hide_index=True, width="stretch")
@@ -221,9 +227,9 @@ def render_aon_review() -> None:
         tab.to_excel(xw, sheet_name="Resumo", index=False)
         eq_tab.to_excel(xw, sheet_name="Por plataforma", index=False)
         pd.DataFrame({"medida": ["Pontos", "Média ponderada das médias", "Média ponderada dos DPs",
-                                 "Início", "Fim", "Arquivo"],
+                                 "Mínimo", "Máximo", "Início", "Fim", "Arquivo"],
                       "valor": [res["n_total"], res["media_ponderada"], res["dp_ponderado"],
-                                d["date"].min(), d["date"].max(), upa.name]}
+                                res["minimo"], res["maximo"], d["date"].min(), d["date"].max(), upa.name]}
                      ).to_excel(xw, sheet_name="Ponderados", index=False)
     st.download_button("Baixar resumo (.xlsx)", buf.getvalue(),
                        file_name=f"Resumo {upa.name.rsplit('.', 1)[0]}.xlsx",
@@ -263,17 +269,22 @@ def render_aon_review() -> None:
         resumo = [["Pontos avaliados", fmt(res["n_total"], 0), "Pontos da medida móvel no período, após os filtros"],
                   ["Média ponderada das médias", fmt(res["media_ponderada"], 4),
                    "Σ(N × média do instrumento) / ΣN; equivale à média de todos os pontos"],
-                  ["Média ponderada dos DPs", fmt(res["dp_ponderado"], 4), "Σ(N × DP do instrumento) / ΣN"]]
+                  ["Média ponderada dos DPs", fmt(res["dp_ponderado"], 4), "Σ(N × DP do instrumento) / ΣN"],
+                  ["Mínimo detectado", fmt(res["minimo"], 4), "Menor valor da medida móvel no período"],
+                  ["Máximo detectado", fmt(res["maximo"], 4), "Maior valor da medida móvel no período"]]
         plat = pd.DataFrame({
-            "Plataforma": eq_tab["Plataforma"], "Instrumentos": eq_tab["Módulos"].map(lambda v: fmt(v, 0)),
-            "N": eq_tab["N"].map(lambda v: fmt(v, 0)), "Média ponderada": eq_tab["Média ponderada"].map(lambda v: fmt(v, 4)),
-            "DP ponderado": eq_tab["DP ponderado"].map(lambda v: fmt(v, 4)),
+            "Plataforma": eq_tab["Plataforma"], "Módulos": eq_tab["Módulos"].map(lambda v: fmt(v, 0)),
+            "N": eq_tab["N"].map(lambda v: fmt(v, 0)), "Média pond.": eq_tab["Média ponderada"].map(lambda v: fmt(v, 4)),
+            "DP pond.": eq_tab["DP ponderado"].map(lambda v: fmt(v, 4)),
+            "Mínimo": eq_tab["Mínimo"].map(lambda v: fmt(v, 4)), "Máximo": eq_tab["Máximo"].map(lambda v: fmt(v, 4)),
             "Início": eq_tab["Início"].map(lambda v: f"{v:%d/%m/%Y %H:%M}" if pd.notna(v) else "—"),
             "Fim": eq_tab["Fim"].map(lambda v: f"{v:%d/%m/%Y %H:%M}" if pd.notna(v) else "—")})
         first_col = tab.columns[0]
         inst = pd.DataFrame({first_col: tab[first_col].astype(str), "Instrumento": tab["Instrument"].astype(str),
                              "N": tab["N"].map(lambda v: fmt(v, 0)), "Média": tab["Média"].map(lambda v: fmt(v, 4)),
-                             "DP": tab["DP amostral"].map(lambda v: fmt(v, 4))})
+                             "DP": tab["DP amostral"].map(lambda v: fmt(v, 4)),
+                             "Mínimo": tab["Mínimo"].map(lambda v: fmt(v, 4)),
+                             "Máximo": tab["Máximo"].map(lambda v: fmt(v, 4))})
         periodo = (f"{d['date'].min():%d/%m/%Y} a {d['date'].max():%d/%m/%Y}" if d["date"].notna().any() else "—")
         plats = sorted(d["analyzer"].dropna().unique())
         rinfo = {

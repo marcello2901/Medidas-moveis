@@ -596,6 +596,7 @@ def aon_by_analyzer(tab: pd.DataFrame, data: pd.DataFrame) -> pd.DataFrame:
             "Plataforma": eq, "Módulos": len(g), "N": int(n.sum()),
             "Média ponderada": float((n * g["Média"]).sum() / n.sum()),
             "DP ponderado": float((n[sd_ok] * g.loc[sd_ok, "DP amostral"]).sum() / n[sd_ok].sum()) if sd_ok.any() else np.nan,
+            "Mínimo": float(g["Mínimo"].min()), "Máximo": float(g["Máximo"].max()),
         })
     out = pd.DataFrame(rows)
     # período coberto por equipamento (a exportação pode cortar cada equipamento num ponto diferente)
@@ -609,7 +610,8 @@ def aon_summary(data: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     """Igual à aba "Resumo AON": N, média e DP amostral por instrumento (módulo);
     média das médias e média dos DPs ponderadas pelo N."""
     g = data.groupby(["aba", "instrument"], sort=True)["value"]
-    tab = pd.DataFrame({"N": g.size(), "Média": g.mean(), "DP amostral": g.std(ddof=1)}).reset_index()
+    tab = pd.DataFrame({"N": g.size(), "Média": g.mean(), "DP amostral": g.std(ddof=1),
+                        "Mínimo": g.min(), "Máximo": g.max()}).reset_index()
     tab = tab.rename(columns={"aba": "Aba de origem", "instrument": "Instrument"})
     n = tab["N"].to_numpy(float)
     has_sd = tab["DP amostral"].notna().to_numpy()
@@ -619,6 +621,8 @@ def aon_summary(data: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
         # instrumentos com 1 ponto não têm DP: ficam fora da ponderação do DP
         "dp_ponderado": float((n[has_sd] * tab.loc[has_sd, "DP amostral"]).sum() / n[has_sd].sum())
         if has_sd.any() else np.nan,
+        "minimo": float(data["value"].min()) if len(data) else np.nan,
+        "maximo": float(data["value"].max()) if len(data) else np.nan,
     }
     return tab, res
 
